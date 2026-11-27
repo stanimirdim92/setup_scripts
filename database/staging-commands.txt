@@ -1,0 +1,63 @@
+# STAGING — DB_NAME-staging
+# Run diagnostics first.
+hostname -s
+free -h
+swapon --show
+vmstat 1 10
+df -h /var/lib/mysql /usr/local/www/USER_NAME
+mysqlsh --version
+
+mysql -uroot -p <<'SQL'
+SELECT VERSION();
+SHOW GLOBAL VARIABLES WHERE Variable_name IN ('innodb_buffer_pool_size','innodb_redo_log_capacity','innodb_flush_log_at_trx_commit','innodb_doublewrite','innodb_io_capacity','innodb_io_capacity_max','innodb_ddl_buffer_size','local_infile');
+SHOW GLOBAL STATUS WHERE Variable_name IN ('Innodb_log_waits','Innodb_buffer_pool_wait_free','Innodb_buffer_pool_pages_dirty','Innodb_buffer_pool_pages_free','Threads_connected');
+SQL
+
+# Find completed backups:
+find /usr/local/www/USER_NAME/mysql-backups -name '@.done.json' -print
+# Run from directory containing restore.sh.
+chmod +x restore.sh
+# Replace TIMESTAMP with actual backup directory name:
+BACKUP_DIR=/usr/local/www/USER_NAME/mysql-backups/DB_NAME_TIMESTAMP
+
+# DRY RUN: temporarily enables local_infile if necessary, then restores it.
+# Checks loader metadata and options without loading. It permits
+# existing objects during this check; it cannot prove full 9.7 -> 8.4 compatibility.
+# ./restore.sh DB_NAME root "$BACKUP_DIR" --dry-run 4
+
+# If the version check blocks the operation, review compatibility first.
+# Add --ignore-version explicitly to the dry run and to the chosen restore only
+# after accepting the risk. It does not convert incompatible SQL or data.
+# ./restore.sh DB_NAME root "$BACKUP_DIR" --dry-run 4 --ignore-version
+
+# CREATE — requires that the target database does not exist. Use an account
+# that can see all databases, and prevent concurrent schema changes.
+# ./restore.sh DB_NAME_test root "$BACKUP_DIR" --create 4 --ignore-version
+
+# FRESH — destructive. Stop application traffic, Horizon and scheduler first.
+# Preserve staging data, verify the backup, then type the requested confirmation.
+# A loader preflight runs before the database is dropped.
+# ./restore.sh DB_NAME root "$BACKUP_DIR" --fresh 4 --ignore-version
+
+# RESUME — use the same dump, server and target after an interrupted restore.
+# Do not change the partially loaded database or dump. Keep the progress file.
+# Resume requires the target-specific progress file created by this script.
+# Progress files created by the old script are not used automatically.
+# ./restore.sh DB_NAME root "$BACKUP_DIR" --resume 4 --ignore-version
+
+# The script restores global settings on ordinary errors, but cannot guarantee
+# cleanup after a crash, forced kill, server loss, or failed SET. Check manually.
+# Monitor during restore from separate terminal:
+# vmstat 1
+# iostat -xz 1
+# top -H -p $(pidof mysqld)
+
+# After restore verify settings, schema, and application behavior before restarting workers.
+mysql -uroot -p <<'SQL'
+SELECT @@GLOBAL.innodb_flush_log_at_trx_commit, @@GLOBAL.local_infile;
+SELECT TABLE_SCHEMA, COUNT(*) AS tables_count FROM information_schema.TABLES WHERE TABLE_SCHEMA='DB_NAME' GROUP BY TABLE_SCHEMA;
+SQL
+# Normal durability if staging previously had flush=0:
+# mysql -uroot -p -e 'SET GLOBAL innodb_flush_log_at_trx_commit=1;'
+# Disable local_infile if not otherwise required:
+# mysql -uroot -p -e 'SET GLOBAL local_infile=OFF;'
