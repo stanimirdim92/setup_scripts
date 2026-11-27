@@ -116,8 +116,11 @@ mysqlsh \
             threads: Number(os.getenv("THREADS")),
             backgroundThreads: 2,
             skipBinlog: true,
-            deferTableIndexes: "all",
+            deferTableIndexes: "fulltext",
             loadIndexes: true,
+            sessionInitSQL: [
+                "SET SESSION innodb_ddl_buffer_size = 268435456"
+            ],
             ignoreVersion: os.getenv("IGNORE_VERSION") === "true",
             maxBytesPerTransaction: "64M",
             showProgress: true,
