@@ -63,7 +63,9 @@ fi
 exec 9>/run/lock/HOST_NAME-mysql-restore.lock
 flock -n 9 || { echo "Another restore is already running."; exit 1; }
 START_TIME=$(date +%s)
-export DATABASE BACKUP_DIR MODE THREADS IGNORE_VERSION
+# Grow the buffer pool only when the server has RAM to spare.
+MEM_AVAILABLE_MB=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo)
+export DATABASE BACKUP_DIR MODE THREADS IGNORE_VERSION MEM_AVAILABLE_MB
 
 echo "========================================"
 echo "MySQL parallel restore"
@@ -126,7 +128,7 @@ mysqlsh \
             showProgress: true,
             progressFile: progressFile
         };
-        if (options.ignoreVersion) print("WARNING: Version checks are bypassed; compatibility is not guaranteed.");
+        if (options.ignoreVersion) println("WARNING: Version checks are bypassed; compatibility is not guaranteed.");
         // Existing objects are expected before a fresh restore. This option is
         // used only in preflight, never for the actual import.
         const preflight = Object.assign({}, options, {
@@ -135,33 +137,50 @@ mysqlsh \
         });
         if (mode !== "--resume") preflight.progressFile = "";
         {
-            const original = session.runSql(
-                "SELECT @@GLOBAL.local_infile, @@GLOBAL.innodb_flush_log_at_trx_commit"
-            ).fetchOne();
+            // Runtime-only changes; every original value is put back in finally.
+            const GiB = 1024 * 1024 * 1024;
+            const original = {};
+            const getGlobal = (name) => Number(session.runSql("SELECT @@GLOBAL." + name).fetchOne()[0]);
+            const setGlobal = (name, value) => {
+                original[name] = getGlobal(name);
+                println("Setting " + name + ": " + original[name] + " -> " + value);
+                session.runSql("SET GLOBAL " + name + " = " + value);
+            };
+            const raiseGlobal = (name, value) => {
+                if (getGlobal(name) < value) setGlobal(name, value);
+            };
             let cleanupFailed = false;
             try {
-                session.runSql("SET GLOBAL local_infile = ON");
-                print("Running loader preflight (no schema/data changes).");
+                setGlobal("local_infile", 1);
+                println("Running loader preflight (no schema/data changes).");
                 util.loadDump(backupDir, preflight);
                 if (mode !== "--dry-run") {
-                    session.runSql("SET GLOBAL innodb_flush_log_at_trx_commit = 2");
+                    setGlobal("innodb_flush_log_at_trx_commit", 2);
+                    raiseGlobal("innodb_redo_log_capacity", 4 * GiB);
+                    if (Number(os.getenv("MEM_AVAILABLE_MB")) >= 3072) {
+                        raiseGlobal("innodb_buffer_pool_size", 4 * GiB);
+                    } else {
+                        println("Less than 3 GiB RAM available; buffer pool left unchanged.");
+                    }
                     if (mode === "--fresh") {
                         session.runSql("SET SESSION sql_log_bin = 0");
                         session.runSql("DROP DATABASE IF EXISTS `" + database + "`");
                         options.resetProgress = true;
                     }
                     util.loadDump(backupDir, options);
-                    print("Restore completed successfully.");
+                    println("Restore completed successfully.");
                 }
             } finally {
-                try {
-                    session.runSql("SET GLOBAL innodb_flush_log_at_trx_commit = " + Number(original[1]));
-                } catch (e) { cleanupFailed = true; print("ERROR restoring innodb_flush_log_at_trx_commit: " + e); }
-                try {
-                    session.runSql("SET GLOBAL local_infile = " + Number(original[0]));
-                } catch (e) { cleanupFailed = true; print("ERROR restoring local_infile: " + e); }
+                for (const name of Object.keys(original).reverse()) {
+                    try {
+                        session.runSql("SET GLOBAL " + name + " = " + original[name]);
+                    } catch (e) {
+                        cleanupFailed = true;
+                        println("ERROR restoring " + name + " to " + original[name] + ": " + e);
+                    }
+                }
                 if (cleanupFailed) throw new Error("Could not restore all MySQL settings; check them manually");
-                print("Original MySQL settings restored.");
+                println("Original MySQL settings restored.");
             }
         }
     '

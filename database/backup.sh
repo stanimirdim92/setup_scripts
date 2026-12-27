@@ -10,7 +10,7 @@ fi
 
 DATABASE="$1"
 MYSQL_USER="$2"
-THREADS="${3:-4}"
+THREADS="${3:-6}"
 
 MYSQL_SOCKET="/var/run/mysqld/mysqld.sock"
 BACKUP_ROOT="${BACKUP_ROOT:-/var/backups/mysql}"
