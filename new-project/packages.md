@@ -40,6 +40,7 @@ Check each package before you install it: the latest version, its support for yo
 | `pestphp/pest` and its `laravel`, `browser`, `phpstan` and `type-coverage` plugins | 5 | Tests, browser tests and type coverage |
 | `mockery/mockery`, `fakerphp/faker` | 1 | Test doubles and test data |
 | `laravel/telescope` | 5 | Requests, queries and jobs in local development. Add it to `dont-discover` |
+| `dedoc/scramble` | 0.13 | API documentation at `/docs/api`, generated from routes, form requests and resources |
 | `laravel/boost` | 2 | MCP server and guidelines for coding agents |
 | `barryvdh/laravel-ide-helper` | 3 | IDE completion for facades and models |
 | `spatie/laravel-ignition`, `nunomaduro/collision` | 2, 8 | Readable errors in the browser and the terminal |
@@ -91,6 +92,8 @@ Check each package before you install it: the latest version, its support for yo
 
 ## Known traps (check whether they still apply)
 
+- Scramble documents `spatie/laravel-data` objects only in its paid version. Resources and form requests are free, so
+  return a Resource class. Its page loads the viewer from a CDN.
 - TypeScript 7 has no JavaScript API, and `typescript-eslint` 8 needs one. Install TypeScript 6 under an alias for ESLint
   only, and keep 7 for `tsc` and the build.
 - Playwright 1.66 and later made the Pest browser tests hang. Version 1.65.2 works. Pin it exactly.

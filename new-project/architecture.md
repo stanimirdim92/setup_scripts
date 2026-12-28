@@ -15,7 +15,7 @@ resources/js/  one React application; a page folder has the name of the module t
 tests/         one test tree for all modules
 ```
 
-- Every module may use Core. Core uses no module.
+- Every module may use Core. Core uses no module. Put a class in Core only when several modules share it.
 - Domain modules never import each other and never query each other's tables.
 - A domain module reacts to another one through an event or a notification. The reacting module copies the data it
   needs into its own tables.
@@ -76,6 +76,16 @@ Deptrac enforces this table. Dependencies point inward.
 
 Clearing the cache must never delete a queued job. Separate indexes prevent that.
 
+## Large feeds
+
+A feed that joins and filters millions of rows stays fast when each step reads a bounded number of rows:
+
+1. Select the ids of the page first, with a cursor and one extra row that tells whether a next page exists.
+2. Load the related rows with one query for the whole page.
+3. When a permission or filter check drops rows after that, read on from the last row until the page is full.
+4. Pick between query plans in a separate class that runs no SQL, from counts with an upper limit. It is then testable
+   without a database.
+
 ## External services
 
 - Send all provider calls through one client in Core. It sets the base URL, token, timeout and logging.
@@ -95,6 +105,8 @@ Clearing the cache must never delete a queued job. Separate indexes prevent that
 - Authentication and an active-account check on every internal route group.
 - Named gates for each role. Admin-only Horizon, Log Viewer and health page.
 - One tenant scope on the owning model. A guest gets a value that matches nothing.
+- Data about the outside world, such as a public profile, belongs to no tenant. Store it once, and scope the tenant's link
+  to it.
 - Webhooks require a shared token. An empty token refuses every call.
 - Signed URLs for downloads outside a session.
 - Rate limits: one named API limiter, plus stricter limits on login, invitations and expensive routes.

@@ -60,6 +60,7 @@ php artisan route:list --except-vendor
 php artisan config:show <key>
 php artisan schedule:list
 php artisan queue:failed
+php artisan scramble:export --path=<file>   # the OpenAPI document
 composer outdated --direct
 composer audit --locked
 yarn npm audit --all --recursive

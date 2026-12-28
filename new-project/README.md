@@ -13,8 +13,10 @@ production application on Laravel 13, React 19 and MySQL. Versions are the major
 | [ai-rules.md](ai-rules.md) | Rules for coding agents, grouped by the paths they apply to |
 | [pint.json](pint.json) | The PHP code style, ready to copy |
 
-`/new-project` in Claude Code applies this blueprint to a repository. The skill lives in the
-[harness repository](https://github.com/stanimirdim92/harness).
+`/update-blueprint` in Claude Code transfers what the current project does into these files. Run it in a project whose
+architecture or tools have moved on. The skill lives in the [harness repository](https://github.com/stanimirdim92/harness).
+
+To start a project, tell the agent: "Set up this project from `setup_scripts/new-project`".
 
 ## Pick a size first
 
@@ -27,6 +29,9 @@ production application on Laravel 13, React 19 and MySQL. Versions are the major
 Add a tool when the project has the problem that the tool solves. Each entry in these files names that problem.
 
 ## Order of setup
+
+First agree on the list: what to add, what to leave out, and the current version of each package. After each step, run the
+new tool, then break one line and see it fail.
 
 1. Create the application, set the PHP and Node versions, and commit the lockfiles.
 2. Add Pint, PHPStan at level 8 and the pre-commit hooks before the first feature. A baseline is then never needed.

@@ -42,11 +42,13 @@ rule here.
 - Point each route at `[Controller::class, 'method']`, and name it.
 - Set middleware on the route group.
 - Return Eloquent data through a Resource class.
+- Type route parameters as `int` or `string`, and find the record in the service. The tenant scope then applies in one place.
 - Generate URLs with `route()`.
 
 ## Requests (`**/Http/Requests/**`)
 
 - Keep all validation here, and end with `toDto()`.
+- Read a value in a controller only after validation, with a typed getter such as `integer()`.
 - Translate custom messages in every supported language.
 - Check a column name from the client against an allow-list before it reaches a query.
 
@@ -61,6 +63,7 @@ rule here.
 ## Repositories and services (`**/{Repositories,Services}/*.php`)
 
 - Return a builder from the repository, and paginate in the service.
+- Keep a shared base service inside its module, not in Core.
 - Use `paginate()` for lists that show a total, and `cursorPaginate()` for an endless feed.
 
 ## Jobs and commands (`**/{Jobs,Console/Commands}/*.php`)
@@ -85,6 +88,8 @@ rule here.
 - Test every decision: each side of a limit, each role, missing input, each failure of an external call.
 - Assert the effect: the row, the JSON value, the redirect target, the recipient. A status code alone proves little.
 - Give a negative assertion a positive control.
+- Choose inputs that tell the branches apart: ids that differ, and a value that passes only one limit.
+- Replace an external program such as ffmpeg with a small fake on `PATH`. Its real output changes with its version.
 - Mock only external services. Run the real repositories and services.
 - Freeze the time when the code uses the current date.
 - Make each test pass alone and in any order.

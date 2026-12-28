@@ -94,3 +94,7 @@ Useful skills:
 
 `/project-docs` writes and refreshes these from the source: `ARCHITECTURE.md`, `DESIGN.md`, `CONVENTIONS.md`,
 `COMMANDS.md`, `TESTING.md`, `SECURITY.md` and `.ai/repo-map.md`. Keep decisions in `docs/adr/`, one file each.
+
+Scramble generates the API documentation from the code. Keep it in local development: the document lists every endpoint
+and parameter. `php artisan scramble:export` writes the OpenAPI file, and `scramble:analyze` lists what it could not work
+out. It reads column types from the database, so apply the migrations first.
