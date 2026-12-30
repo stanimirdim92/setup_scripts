@@ -5,7 +5,7 @@ provisioning scripts.
 
 | Path | Contents |
 | --- | --- |
-| `nginx/` | Dockerfile, `nginx.conf`, site config, `includes/gzip-safe.conf` (gzip for a Laravel site), logrotate |
+| `nginx/` | Dockerfile, `nginx.conf`, site config, logrotate, and `includes/`: proxy settings, security headers, a safe cache for public pages, gzip for a Laravel site |
 | `php/fpm/` | PHP-FPM, `php.ini`, and pool configuration |
 | `redis/` | Dockerfile and `redis.conf` |
 | `database/` | MySQL `my.cnf` |
